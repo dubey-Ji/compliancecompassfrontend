@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -16,8 +16,10 @@ import {
   Info,
   Sparkles,
   AlertCircle,
+  Loader2,
 } from 'lucide-react'
-import { controls, STATUS_CONFIG, SEVERITY_CONFIG } from '../data/controls'
+import { STATUS_CONFIG, SEVERITY_CONFIG } from '../data/controls'
+import { fetchControl, getCurrentProjectId, transformControl } from '../services/controlsService'
 
 const evidenceIconMap = {
   file: UploadCloud,
@@ -31,19 +33,64 @@ function ControlDetails() {
   const { controlId } = useParams()
   const navigate = useNavigate()
 
-  const control = useMemo(
-    () => controls.find((item) => item.id === controlId) || null,
-    [controlId]
-  )
-
+  const [control, setControl] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [activeTab, setActiveTab] = useState('Overview')
-  const [status, setStatus] = useState(control?.status || 'Not Started')
+  const [status, setStatus] = useState('Not Started')
 
-  if (!control) {
+  // Fetch control from API
+  useEffect(() => {
+    const loadControl = async () => {
+      try {
+        setLoading(true)
+        setError(null)
+        
+        const projectId = getCurrentProjectId()
+        if (!projectId) {
+          throw new Error('Project ID not found. Please select a project first.')
+        }
+        
+        const backendControl = await fetchControl(projectId, controlId)
+        
+        if (!backendControl) {
+          throw new Error('Control not found')
+        }
+        
+        const transformedControl = transformControl(backendControl)
+        setControl(transformedControl)
+        setStatus(transformedControl.status)
+      } catch (err) {
+        console.error('Error fetching control:', err)
+        setError(err.message || 'Failed to load control')
+      } finally {
+        setLoading(false)
+      }
+    }
+    
+    if (controlId) {
+      loadControl()
+    }
+  }, [controlId])
+
+  if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-          <p className="text-lg font-semibold text-slate-900">Control not found</p>
+          <Loader2 className="h-8 w-8 animate-spin text-indigo-600 mx-auto mb-4" />
+          <p className="text-lg font-semibold text-slate-900">Loading control...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !control) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+          <p className="text-lg font-semibold text-slate-900">
+            {error || 'Control not found'}
+          </p>
           <p className="mt-2 text-sm text-slate-500">Pick another control from the list.</p>
           <button
             onClick={() => navigate('/controls')}

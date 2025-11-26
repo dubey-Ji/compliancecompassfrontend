@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { onboardingService } from '../services/onboardingService'
+import { setCurrentProjectId } from '../services/controlsService'
 import {
   Ban,
   Box,
@@ -413,6 +414,10 @@ const OnboardingWizard = () => {
 
         if (response.success) {
           setCompletionData(response.data)
+          // Store project ID for future use
+          if (response.data?.projectId) {
+            setCurrentProjectId(response.data.projectId)
+          }
           setIsComplete(true)
         }
       } catch (err) {

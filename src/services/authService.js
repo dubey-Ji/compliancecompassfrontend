@@ -38,6 +38,8 @@ export const authService = {
     if (response.data.success) {
       localStorage.removeItem("currentWorkspaceId");
       localStorage.removeItem("token");
+      localStorage.removeItem("currentProject");
+      localStorage.removeItem("currentProjectId");
     }
     return response.data;
   },

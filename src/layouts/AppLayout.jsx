@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { authService } from '../services/authService'
+import { fetchProjects, getCurrentProject, setCurrentProject } from '../services/projectService'
 import {
   LayoutDashboard,
   Shield,
@@ -21,6 +22,71 @@ function AppLayout({ children }) {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [projectSwitcherOpen, setProjectSwitcherOpen] = useState(false)
+  const [projects, setProjects] = useState([])
+  const [selectedProject, setSelectedProject] = useState(null)
+  const [loadingProjects, setLoadingProjects] = useState(true)
+  const projectSwitcherRef = useRef(null)
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        projectSwitcherRef.current &&
+        !projectSwitcherRef.current.contains(event.target)
+      ) {
+        setProjectSwitcherOpen(false)
+      }
+    }
+
+    if (projectSwitcherOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [projectSwitcherOpen])
+
+  useEffect(() => {
+    const loadProjects = async () => {
+      try {
+        setLoadingProjects(true)
+        const response = await fetchProjects()
+        
+        // The API returns { success: true, data: [...projects], message: "..." }
+        // fetchProjects() returns response.data from axios, which is the API response object
+        const projectsList = response?.data || []
+        setProjects(projectsList)
+
+        // Check if there's already a selected project in localStorage
+        let currentProject = getCurrentProject()
+
+        // If no project is selected or the selected project is not in the list, select the first one
+        if (!currentProject || !projectsList.find(p => p.id === currentProject.id)) {
+          if (projectsList.length > 0) {
+            currentProject = projectsList[0]
+            setCurrentProject(currentProject)
+          }
+        }
+
+        setSelectedProject(currentProject)
+      } catch (error) {
+        console.error('Failed to load projects:', error)
+      } finally {
+        setLoadingProjects(false)
+      }
+    }
+
+    loadProjects()
+  }, [])
+
+  const handleProjectSwitch = (project) => {
+    setCurrentProject(project)
+    setSelectedProject(project)
+    setProjectSwitcherOpen(false)
+    // Optionally reload the page or refresh data
+    window.location.reload()
+  }
 
   const handleLogout = async () => {
     try {
@@ -80,14 +146,33 @@ function AppLayout({ children }) {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="relative">
+            <div className="relative" ref={projectSwitcherRef}>
               <button
                 onClick={() => setProjectSwitcherOpen(!projectSwitcherOpen)}
                 className="w-full flex items-center justify-between px-3 py-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
               >
-                <span className="text-sm font-medium text-slate-900">Acme SOC2</span>
-                <ChevronDown className="w-4 h-4 text-slate-500" />
+                <span className="text-sm font-medium text-slate-900 truncate">
+                  {loadingProjects ? 'Loading...' : selectedProject?.name || 'Select Project'}
+                </span>
+                <ChevronDown className={`w-4 h-4 text-slate-500 flex-shrink-0 transition-transform ${projectSwitcherOpen ? 'rotate-180' : ''}`} />
               </button>
+              {projectSwitcherOpen && projects.length > 0 && (
+                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
+                  {projects.map((project) => (
+                    <button
+                      key={project.id}
+                      onClick={() => handleProjectSwitch(project)}
+                      className={`w-full text-left px-3 py-2 text-sm hover:bg-slate-50 transition-colors ${
+                        selectedProject?.id === project.id
+                          ? 'bg-indigo-50 text-indigo-900 font-medium'
+                          : 'text-slate-700'
+                      }`}
+                    >
+                      {project.name}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
